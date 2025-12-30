@@ -1,0 +1,31 @@
+# Database Configuration
+# Copy this file to database.yml and update with your actual credentials
+
+source:
+  host: localhost
+  port: 5433  # PostgreSQL source (or 3307 for MySQL)
+  database: source_db
+  username: postgres  # or mysql for MySQL
+  password: postgres123  # or mysql123 for MySQL
+  type: postgresql  # Options: postgresql, mysql
+
+target:
+  host: localhost
+  port: 5434  # PostgreSQL target (or 3308 for MySQL)
+  database: target_db
+  username: postgres  # or mysql for MySQL
+  password: postgres123  # or mysql123 for MySQL
+  type: postgresql  # Options: postgresql, mysql
+
+# Migration Settings
+migration:
+  batch_size: 1000
+  max_workers: 4
+  timeout: 3600  # seconds
+
+# Validation Settings
+validation:
+  sample_size: 100
+  check_foreign_keys: true
+  check_data_types: true
+

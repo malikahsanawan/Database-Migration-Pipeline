@@ -1,0 +1,109 @@
+version: '3.8'
+
+services:
+  postgres-source:
+    image: postgres:15-alpine
+    container_name: migration-postgres-source
+    environment:
+      POSTGRES_DB: source_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres123
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres-source-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  postgres-target:
+    image: postgres:15-alpine
+    container_name: migration-postgres-target
+    environment:
+      POSTGRES_DB: target_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres123
+    ports:
+      - "5434:5432"
+    volumes:
+      - postgres-target-data:/var/lib/postgresql/data
+      - ./migrations/flyway:/flyway/sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  mysql-source:
+    image: mysql:8.0
+    container_name: migration-mysql-source
+    environment:
+      MYSQL_DATABASE: source_db
+      MYSQL_USER: mysql
+      MYSQL_PASSWORD: mysql123
+      MYSQL_ROOT_PASSWORD: root123
+    ports:
+      - "3307:3306"
+    volumes:
+      - mysql-source-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  mysql-target:
+    image: mysql:8.0
+    container_name: migration-mysql-target
+    environment:
+      MYSQL_DATABASE: target_db
+      MYSQL_USER: mysql
+      MYSQL_PASSWORD: mysql123
+      MYSQL_ROOT_PASSWORD: root123
+    ports:
+      - "3308:3306"
+    volumes:
+      - mysql-target-data:/var/lib/mysql
+      - ./migrations/flyway:/flyway/sql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  flyway:
+    image: flyway/flyway:9.22.0
+    container_name: migration-flyway
+    volumes:
+      - ./migrations/flyway:/flyway/sql
+      - ./config/flyway.conf:/flyway/conf/flyway.conf
+    depends_on:
+      postgres-target:
+        condition: service_healthy
+    command: info
+
+  migration:
+    build: .
+    container_name: migration-pipeline
+    volumes:
+      - ./src:/app/src
+      - ./config:/app/config
+      - ./migrations:/app/migrations
+      - ./logs:/app/logs
+    depends_on:
+      postgres-source:
+        condition: service_healthy
+      postgres-target:
+        condition: service_healthy
+    environment:
+      - PYTHONUNBUFFERED=1
+    command: tail -f /dev/null
+
+volumes:
+  postgres-source-data:
+  postgres-target-data:
+  mysql-source-data:
+  mysql-target-data:
+
